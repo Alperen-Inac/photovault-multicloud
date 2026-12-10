@@ -45,7 +45,6 @@ export function initAnalytics(): string {
   window.gtag("js", new Date());
   window.gtag("config", measurementId, {
     send_page_view: true,
-    debug_mode: true,
   });
 
   initialized = true;
