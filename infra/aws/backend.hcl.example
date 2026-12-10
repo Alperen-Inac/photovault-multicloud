@@ -1,0 +1,6 @@
+# Copy to backend.hcl (gitignored) and fill in the S3 bucket created by scripts/bootstrap.ps1
+bucket       = "photovault-tfstate-123456789012-eu-central-1"
+region       = "eu-central-1"
+key          = "photovault/aws/terraform.tfstate"
+encrypt      = true
+use_lockfile = true

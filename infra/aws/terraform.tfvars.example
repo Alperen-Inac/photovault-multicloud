@@ -1,0 +1,6 @@
+aws_region                    = "eu-central-1"
+project_name                  = "photovault"
+gcp_service_account_unique_id = "100000000000000000000"
+cloud_run_api_url             = "https://photovault-api-xxxx-ey.a.run.app"
+budget_alert_email            = "your-email@university.edu"
+budget_alert_amount_usd       = 5

@@ -1,0 +1,3 @@
+# Copy to backend.hcl (gitignored) and fill in the GCS bucket created by scripts/bootstrap.ps1
+bucket = "photovault-tfstate-your-gcp-project-id"
+prefix = "photovault/gcp"

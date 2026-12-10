@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/architecturefooter.tsx","./src/components/header.tsx","./src/components/photocard.tsx","./src/components/photomodal.tsx","./src/components/uploadpanel.tsx","./src/config/authconfig.ts","./src/services/analytics.ts","./src/services/api.ts"],"version":"5.9.3"}

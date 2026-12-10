@@ -1,0 +1,221 @@
+name: Deploy Multi-Cloud (GCP + AWS)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  test:
+    name: Verify Backend, Lambda & Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Backend & Lambda tests
+        run: |
+          pip install -r backend/requirements-dev.txt -r lambda/requirements.txt
+          (cd backend && pytest -v)
+          (cd lambda && pytest -v)
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: |
+          npm install
+          npm run typecheck
+
+  deploy-gcp:
+    name: Deploy GCP Stack & Cloud Run API
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      cloud_run_url: ${{ steps.tf_outputs.outputs.cloud_run_url }}
+      sa_unique_id: ${{ steps.tf_outputs.outputs.sa_unique_id }}
+      image_uri: ${{ steps.build_image.outputs.image_uri }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Init GCP Terraform & ensure Artifact Registry exists
+        working-directory: infra/gcp
+        run: |
+          terraform init -backend-config="bucket=${{ vars.GCP_TFSTATE_BUCKET }}"
+          terraform apply -auto-approve \
+            -target=google_project_service.apis \
+            -target=google_artifact_registry_repository.api \
+            -var="project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -var="region=${{ vars.GCP_REGION }}" \
+            -var="entra_tenant_id=${{ vars.ENTRA_TENANT_ID }}" \
+            -var="entra_client_id=${{ vars.ENTRA_CLIENT_ID }}" \
+            -var="aws_account_id=${{ vars.AWS_ACCOUNT_ID }}" \
+            -var="aws_region=${{ vars.AWS_REGION }}" \
+            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}"
+
+      - name: Build and push Cloud Run Docker image
+        id: build_image
+        run: |
+          IMAGE_URI="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/photovault-api/backend:${{ github.sha }}"
+          gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE_URI" ./backend
+          docker push "$IMAGE_URI"
+          echo "image_uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+
+      - name: Apply GCP Terraform stack
+        working-directory: infra/gcp
+        run: |
+          terraform apply -auto-approve \
+            -var="project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -var="region=${{ vars.GCP_REGION }}" \
+            -var="container_image=${{ steps.build_image.outputs.image_uri }}" \
+            -var="entra_tenant_id=${{ vars.ENTRA_TENANT_ID }}" \
+            -var="entra_client_id=${{ vars.ENTRA_CLIENT_ID }}" \
+            -var="aws_account_id=${{ vars.AWS_ACCOUNT_ID }}" \
+            -var="aws_region=${{ vars.AWS_REGION }}" \
+            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}"
+
+      - name: Export GCP outputs
+        id: tf_outputs
+        working-directory: infra/gcp
+        run: |
+          echo "cloud_run_url=$(terraform output -raw cloud_run_url)" >> "$GITHUB_OUTPUT"
+          echo "sa_unique_id=$(terraform output -raw service_account_unique_id)" >> "$GITHUB_OUTPUT"
+
+  deploy-aws:
+    name: Deploy AWS Stack (S3, CloudFront, Lambda)
+    needs: deploy-gcp
+    runs-on: ubuntu-latest
+    outputs:
+      cloudfront_url: ${{ steps.tf_outputs.outputs.cloudfront_url }}
+      cloudfront_distribution_id: ${{ steps.tf_outputs.outputs.cloudfront_distribution_id }}
+      frontend_bucket_name: ${{ steps.tf_outputs.outputs.frontend_bucket_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Package AWS Lambda deployment zip
+        run: python lambda/build_package.py
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Apply AWS Terraform stack
+        working-directory: infra/aws
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.AWS_TFSTATE_BUCKET }}" \
+            -backend-config="region=${{ vars.AWS_REGION }}"
+          terraform apply -auto-approve \
+            -var="aws_region=${{ vars.AWS_REGION }}" \
+            -var="gcp_service_account_unique_id=${{ needs.deploy-gcp.outputs.sa_unique_id }}" \
+            -var="cloud_run_api_url=${{ needs.deploy-gcp.outputs.cloud_run_url }}" \
+            -var="budget_alert_email=${{ vars.BUDGET_ALERT_EMAIL }}"
+
+      - name: Export AWS outputs
+        id: tf_outputs
+        working-directory: infra/aws
+        run: |
+          echo "cloudfront_url=$(terraform output -raw cloudfront_url)" >> "$GITHUB_OUTPUT"
+          echo "cloudfront_distribution_id=$(terraform output -raw cloudfront_distribution_id)" >> "$GITHUB_OUTPUT"
+          echo "frontend_bucket_name=$(terraform output -raw frontend_bucket_name)" >> "$GITHUB_OUTPUT"
+
+  finalize-and-deploy-frontend:
+    name: Sync CORS & Deploy Frontend to CloudFront
+    needs: [deploy-gcp, deploy-aws]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Update GCP Cloud Run CORS with live CloudFront origin
+        working-directory: infra/gcp
+        run: |
+          terraform init -backend-config="bucket=${{ vars.GCP_TFSTATE_BUCKET }}"
+          terraform apply -auto-approve \
+            -var="project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -var="region=${{ vars.GCP_REGION }}" \
+            -var="container_image=${{ needs.deploy-gcp.outputs.image_uri }}" \
+            -var="entra_tenant_id=${{ vars.ENTRA_TENANT_ID }}" \
+            -var="entra_client_id=${{ vars.ENTRA_CLIENT_ID }}" \
+            -var="aws_account_id=${{ vars.AWS_ACCOUNT_ID }}" \
+            -var="aws_region=${{ vars.AWS_REGION }}" \
+            -var="cors_allowed_origins=${{ needs.deploy-aws.outputs.cloudfront_url }},http://localhost:5173" \
+            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build React SPA with live Cloud Run URL, Entra ID & GA4
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ needs.deploy-gcp.outputs.cloud_run_url }}
+          VITE_ENTRA_CLIENT_ID: ${{ vars.ENTRA_CLIENT_ID }}
+          VITE_ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          VITE_ENTRA_API_SCOPE: api://${{ vars.ENTRA_CLIENT_ID }}/access_as_user
+          VITE_GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID }}
+        run: |
+          npm install
+          npm run build
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload SPA to private S3 bucket & invalidate CloudFront cache
+        run: |
+          aws s3 sync frontend/dist "s3://${{ needs.deploy-aws.outputs.frontend_bucket_name }}" --delete
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ needs.deploy-aws.outputs.cloudfront_distribution_id }}" \
+            --paths "/*"
+
+      - name: Publish Deployment Summary
+        run: |
+          {
+            echo "## Multi-Cloud Deployment Complete"
+            echo "- **Frontend (AWS CloudFront):** ${{ needs.deploy-aws.outputs.cloudfront_url }}"
+            echo "- **Backend API (GCP Cloud Run):** ${{ needs.deploy-gcp.outputs.cloud_run_url }}"
+            echo "- **Health Check:** ${{ needs.deploy-gcp.outputs.cloud_run_url }}/health"
+          } >> "$GITHUB_STEP_SUMMARY"
