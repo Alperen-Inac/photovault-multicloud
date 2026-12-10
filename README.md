@@ -2,6 +2,8 @@
 
 PhotoVault is a small, complete, scale-to-zero **multi-cloud** web application built to demonstrate clean cross-cloud architecture, Infrastructure as Code (Terraform with remote state), keyless OIDC CI/CD, event-driven serverless processing, enterprise identity (Microsoft Entra ID), secret vaults on both clouds, and Google Analytics 4 custom event tracking.
 
+> **Live Application (AWS CloudFront):** https://d2ojy43grmhcdl.cloudfront.net
+> **Live API Health (GCP Cloud Run):** https://photovault-api-t6hbtapa3a-ey.a.run.app/health
 > **Demo Video (≤ 10 min):** _[Add your unlisted YouTube / OneDrive / Google Drive link here after recording]_
 
 ---
@@ -20,7 +22,7 @@ flowchart LR
         GA4["GA4 Property<br/>Custom event: upload_photo"]
     end
 
-    subgraph AWS["Amazon Web Services (eu-central-1)"]
+    subgraph AWS["Amazon Web Services (eu-north-1)"]
         CF["CloudFront CDN<br/>+ Origin Access Control"]
         S3Web["Private S3 Bucket<br/>(React + Vite SPA)"]
         S3Photos["Private S3 Bucket<br/>(uploads/ & thumbnails/)"]
@@ -210,9 +212,7 @@ All services scale to zero and rely exclusively on Always Free tiers / low pay-p
 
 | Team Member | Responsibilities & Contributions |
 | :--- | :--- |
-| _Member 1_ | _e.g., AWS Terraform stack, S3 + CloudFront, AWS Lambda Pillow processor, AWS Secrets Manager_ |
-| _Member 2_ | _e.g., GCP Terraform stack, FastAPI Cloud Run API, Firestore, Entra ID JWT validation, Google Secret Manager_ |
-| _Member 3_ | _e.g., React + Vite frontend, MSAL Entra ID login, GA4 custom events, GitHub Actions OIDC CI/CD, demo video_ |
+| **Alperen İnaç** | Full multi-cloud architecture design, AWS Terraform stack (S3, CloudFront OAC, Lambda, Secrets Manager, Budgets), GCP Terraform stack (Cloud Run, Firestore, Artifact Registry, Secret Manager, Budgets), FastAPI backend with Entra ID JWT validation & keyless GCP→AWS OIDC, Pillow S3-triggered Lambda, React + Vite frontend with MSAL & GA4, GitHub Actions OIDC CI/CD, and demo video. |
 
 ---
 

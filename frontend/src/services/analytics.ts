@@ -31,8 +31,10 @@ export function initAnalytics(): string {
   }
 
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag(...args: unknown[]) {
-    window.dataLayer.push(args);
+  // IMPORTANT: gtag.js requires the native JS `arguments` object in dataLayer (NOT a rest Array).
+  window.gtag = function gtag() {
+    // eslint-disable-next-line prefer-rest-params
+    window.dataLayer.push(arguments);
   };
 
   const script = document.createElement("script");
