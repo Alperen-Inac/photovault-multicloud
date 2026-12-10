@@ -201,10 +201,12 @@ All services scale to zero and rely exclusively on Always Free tiers / low pay-p
 | **Total** | | | **Budget alert: \$5/account** | **< \$0.50 / month** |
 
 ### Actual Cost Screenshots
-> _Add screenshots of your AWS Billing & Cost Management dashboard and Google Cloud Billing dashboard here before submission:_
->
-> - `docs/cost-aws.png`
-> - `docs/cost-gcp.png`
+
+#### AWS Billing & Monthly Budget (USD 0.00 / USD 5.00)
+![AWS Cost and Budget Alert](docs/cost-aws.png)
+
+#### Google Cloud Billing & Monthly Budget (₺0.00 / ₺100.00)
+![GCP Cost and Budget Alert](docs/cost-gcp.jpg)
 
 ---
 
