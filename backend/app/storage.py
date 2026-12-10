@@ -49,6 +49,12 @@ class CrossCloudS3Storage:
         response.raise_for_status()
         return response.text.strip()
 
+    def _s3_endpoint_url(self) -> str:
+        return f"https://s3.{self._settings.aws_region}.amazonaws.com"
+
+    def _s3_config(self) -> Config:
+        return Config(signature_version="s3v4", s3={"addressing_style": "virtual"})
+
     def _get_s3_client(self):
         if not self._settings.aws_role_arn:
             # Local development fallback (uses default AWS credential chain)
@@ -56,7 +62,8 @@ class CrossCloudS3Storage:
                 self._cached_s3_client = boto3.client(
                     "s3",
                     region_name=self._settings.aws_region,
-                    config=Config(signature_version="s3v4"),
+                    endpoint_url=self._s3_endpoint_url(),
+                    config=self._s3_config(),
                 )
             return self._cached_s3_client
 
@@ -71,7 +78,11 @@ class CrossCloudS3Storage:
 
             logger.info("Refreshing cross-cloud AWS STS credentials via GCP OIDC federation")
             oidc_token = self._fetch_gcp_oidc_token()
-            sts_client = boto3.client("sts", region_name=self._settings.aws_region)
+            sts_client = boto3.client(
+                "sts",
+                region_name=self._settings.aws_region,
+                endpoint_url=f"https://sts.{self._settings.aws_region}.amazonaws.com",
+            )
             assumed = sts_client.assume_role_with_web_identity(
                 RoleArn=self._settings.aws_role_arn,
                 RoleSessionName="gcp-cloudrun-photovault",
@@ -83,10 +94,11 @@ class CrossCloudS3Storage:
             self._cached_s3_client = boto3.client(
                 "s3",
                 region_name=self._settings.aws_region,
+                endpoint_url=self._s3_endpoint_url(),
                 aws_access_key_id=creds["AccessKeyId"],
                 aws_secret_access_key=creds["SecretAccessKey"],
                 aws_session_token=creds["SessionToken"],
-                config=Config(signature_version="s3v4"),
+                config=self._s3_config(),
             )
             return self._cached_s3_client
 
