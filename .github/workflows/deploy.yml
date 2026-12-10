@@ -74,7 +74,9 @@ jobs:
             -var="entra_client_id=${{ vars.ENTRA_CLIENT_ID }}" \
             -var="aws_account_id=${{ vars.AWS_ACCOUNT_ID }}" \
             -var="aws_region=${{ vars.AWS_REGION }}" \
-            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}"
+            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}" \
+            -var="budget_currency_code=${{ vars.GCP_BUDGET_CURRENCY || 'USD' }}" \
+            -var="budget_alert_amount=${{ vars.GCP_BUDGET_AMOUNT || '5' }}"
 
       - name: Build and push Cloud Run Docker image
         id: build_image
@@ -96,7 +98,9 @@ jobs:
             -var="entra_client_id=${{ vars.ENTRA_CLIENT_ID }}" \
             -var="aws_account_id=${{ vars.AWS_ACCOUNT_ID }}" \
             -var="aws_region=${{ vars.AWS_REGION }}" \
-            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}"
+            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}" \
+            -var="budget_currency_code=${{ vars.GCP_BUDGET_CURRENCY || 'USD' }}" \
+            -var="budget_alert_amount=${{ vars.GCP_BUDGET_AMOUNT || '5' }}"
 
       - name: Export GCP outputs
         id: tf_outputs
@@ -181,7 +185,9 @@ jobs:
             -var="aws_account_id=${{ vars.AWS_ACCOUNT_ID }}" \
             -var="aws_region=${{ vars.AWS_REGION }}" \
             -var="cors_allowed_origins=${{ needs.deploy-aws.outputs.cloudfront_url }},http://localhost:5173" \
-            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}"
+            -var="billing_account_id=${{ vars.GCP_BILLING_ACCOUNT_ID }}" \
+            -var="budget_currency_code=${{ vars.GCP_BUDGET_CURRENCY || 'USD' }}" \
+            -var="budget_alert_amount=${{ vars.GCP_BUDGET_AMOUNT || '5' }}"
 
       - uses: actions/setup-node@v4
         with:

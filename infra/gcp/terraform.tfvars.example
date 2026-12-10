@@ -9,6 +9,7 @@ entra_client_id = "your-entra-app-client-id"
 aws_account_id = "123456789012"
 aws_region     = "eu-central-1"
 
-cors_allowed_origins    = "http://localhost:5173"
-billing_account_id      = ""
-budget_alert_amount_usd = 5
+cors_allowed_origins = "http://localhost:5173"
+billing_account_id   = ""
+budget_alert_amount  = 5
+budget_currency_code = "USD"

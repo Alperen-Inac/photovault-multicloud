@@ -66,8 +66,14 @@ variable "billing_account_id" {
   default     = ""
 }
 
-variable "budget_alert_amount_usd" {
-  description = "Monthly budget alert threshold in USD"
+variable "budget_alert_amount" {
+  description = "Monthly budget alert threshold in the billing account currency"
   type        = number
   default     = 5
+}
+
+variable "budget_currency_code" {
+  description = "Currency code matching the GCP Billing Account (e.g. USD, EUR, TRY)"
+  type        = string
+  default     = "USD"
 }

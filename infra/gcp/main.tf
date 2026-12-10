@@ -192,7 +192,7 @@ data "google_project" "current" {
 resource "google_billing_budget" "monthly_limit" {
   count           = var.billing_account_id != "" ? 1 : 0
   billing_account = var.billing_account_id
-  display_name    = "${var.project_name}-monthly-budget-${var.budget_alert_amount_usd}usd"
+  display_name    = "${var.project_name}-monthly-budget-${var.budget_alert_amount}-${lower(var.budget_currency_code)}"
 
   budget_filter {
     projects = ["projects/${data.google_project.current.number}"]
@@ -200,8 +200,8 @@ resource "google_billing_budget" "monthly_limit" {
 
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = tostring(var.budget_alert_amount_usd)
+      currency_code = var.budget_currency_code
+      units         = tostring(var.budget_alert_amount)
     }
   }
 
