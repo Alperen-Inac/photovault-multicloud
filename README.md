@@ -4,7 +4,7 @@ PhotoVault is a small, complete, scale-to-zero **multi-cloud** web application b
 
 > **Live Application (AWS CloudFront):** https://d2ojy43grmhcdl.cloudfront.net
 > **Live API Health (GCP Cloud Run):** https://photovault-api-t6hbtapa3a-ey.a.run.app/health
-> **Demo Video (≤ 10 min):** _[Add your unlisted YouTube / OneDrive / Google Drive link here after recording]_
+> **Demo Video (≤ 10 min):** [Watch PhotoVault Multi-Cloud Demo (Google Drive)](https://drive.google.com/file/d/1IsP_nOE2XZvbYz3f1BSzEDH8b5olxY5h/view?usp=sharing)
 
 ---
 
